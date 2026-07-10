@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NEXUS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(ellipse at top, #0a0e1a 0%, #030308 70%);
+    color: #d6f3ff;
+    font-family: 'Courier New', monospace;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .stars {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(2px 2px at 20% 30%, #7ff, transparent),
+      radial-gradient(1px 1px at 60% 70%, #9cf, transparent),
+      radial-gradient(1px 1px at 80% 10%, #fff, transparent),
+      radial-gradient(2px 2px at 40% 80%, #6ef, transparent),
+      radial-gradient(1px 1px at 90% 50%, #9cf, transparent);
+    background-size: 200px 200px;
+    animation: drift 60s linear infinite;
+    opacity: 0.6;
+  }
+  @keyframes drift { from{background-position:0 0;} to{background-position:200px 200px;} }
+
+  .app {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    height: 100vh;
+  }
+  @media (max-width: 800px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .memory-panel { order: 2; max-height: 160px; }
+    .main { order: 1; }
+  }
+
+  .main { display: flex; flex-direction: column; min-height: 0; }
+
+  header {
+    padding: 18px 24px;
+    border-bottom: 1px solid #1c3a4a;
+    background: linear-gradient(180deg, rgba(20,40,60,0.4), transparent);
+  }
+  h1 {
+    font-size: 22px;
+    letter-spacing: 6px;
+    background: linear-gradient(90deg, #4de3ff, #a78bfa, #4de3ff);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 4s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+  .subtitle { font-size: 11px; color: #5b8ba3; margin-top: 4px; letter-spacing: 2px; }
+
+  .status-row { display:flex; gap:14px; margin-top:10px; font-size:10px; color:#4de3ff; }
+  .dot { width:6px; height:6px; border-radius:50%; background:#4de3ff; display:inline-block; margin-right:5px; animation:pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .msg { max-width: 85%; animation: fadeUp .3s ease; }
+  @keyframes fadeUp { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+  .msg.user { align-self: flex-end; }
+  .msg.ai { align-self: flex-start; }
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+  .msg.user .bubble {
+    background: linear-gradient(135deg, #1a3a52, #0f2436);
+    border: 1px solid #2a5a72;
+  }
+  .msg.ai .bubble {
+    background: linear-gradient(135deg, rgba(77,227,255,0.08), rgba(167,139,250,0.05));
+    border: 1px solid #1c3a4a;
+    box-shadow: 0 0 20px rgba(77,227,255,0.06);
+  }
+  .label { font-size: 10px; letter-spacing: 2px; color: #4de3ff; margin-bottom: 5px; opacity: .7; }
+  .msg.user .label { color: #a78bfa; text-align: right; }
+
+  .code-block {
+    margin-top: 10px;
+    background: #05080f;
+    border: 1px solid #2a5a72;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .code-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 12px;
+    background: #0d1a26;
+    font-size: 11px;
+    color: #4de3ff;
+    letter-spacing: 1px;
+  }
+  .copy-btn {
+    background: transparent;
+    border: 1px solid #2a5a72;
+    color: #4de3ff;
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(77,227,255,0.1); }
+  pre { padding: 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.6; color: #b8f4ff; }
+
+  .learned-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 8px;
+    font-size: 10px;
+    color: #a78bfa;
+    letter-spacing: 1px;
+    opacity: 0.85;
+  }
+
+  .input-row {
+    padding: 16px 24px;
+    border-top: 1px solid #1c3a4a;
+    display: flex;
+    gap: 10px;
+    background: rgba(5,10,18,0.6);
+  }
+  textarea {
+    flex: 1;
+    background: #08111c;
+    border: 1px solid #1c3a4a;
+    color: #d6f3ff;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
+    height: 46px;
+  }
+  textarea:focus { outline: none; border-color: #4de3ff; box-shadow: 0 0 12px rgba(77,227,255,0.15); }
+  button.send {
+    background: linear-gradient(135deg, #4de3ff, #a78bfa);
+    border: none;
+    color: #030308;
+    font-weight: bold;
+    padding: 0 22px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 1px;
+    font-size: 13px;
+  }
+  button.send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .voice-toggle {
+    background: transparent;
+    border: 1px solid #2a5a72;
+    color: #4de3ff;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .voice-toggle.active {
+    background: rgba(77,227,255,0.12);
+    border-color: #4de3ff;
+    box-shadow: 0 0 10px rgba(77,227,255,0.15);
+  }
+
+  .memory-panel {
+    border-left: 1px solid #1c3a4a;
+    padding: 20px 16px;
+    overflow-y: auto;
+    background: linear-gradient(180deg, rgba(20,20,40,0.3), transparent);
+  }
+  .memory-title {
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: #a78bfa;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fact {
+    background: rgba(167,139,250,0.06);
+    border: 1px solid #2a2a52;
+    border-radius: 6px;
+    padding: 9px 11px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    margin-bottom: 8px;
+    color: #c9c2ff;
+    animation: fadeUp .3s ease;
+  }
+  .empty-mem { font-size: 11px; color: #445; line-height: 1.6; }
+
+  .typing { display: flex; gap: 4px; padding: 4px 0; }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #4de3ff;
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes bounce { 0%,80%,100%{transform:scale(0.6); opacity:.4;} 40%{transform:scale(1); opacity:1;} }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: #1c3a4a; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="app">
+  <div class="main">
+    <header>
+      <h1>N E X U S</h1>
+      <div class="subtitle">SELF-LEARNING CORE // CODE SYNTHESIS ENGINE</div>
+      <div class="status-row">
+        <span><span class="dot"></span>ONLINE</span>
+        <span id="mem-count"><span class="dot" style="background:#a78bfa;animation-delay:.3s;"></span>0 MEMORIES</span>
+        <button class="voice-toggle" id="voiceToggle" onclick="toggleVoice()">🔇 VOICE OFF</button>
+      </div>
+    </header>
+    <div class="chat" id="chat"></div>
+    <div class="input-row">
+      <textarea id="input" placeholder="Ask NEXUS to build something, explain a concept, or just talk..."></textarea>
+      <button class="send" id="sendBtn">SEND</button>
+    </div>
+  </div>
+  <div class="memory-panel">
+    <div class="memory-title">◈ NEURAL MEMORY</div>
+    <div id="memList"><div class="empty-mem">No memories formed yet. As we talk, NEXUS will extract and store key facts here — building context it uses for the rest of the session.</div></div>
+  </div>
+</div>
+
+<script>
+let memory = [];
+let history = [];
+let voiceEnabled = false;
+let voices = [];
+const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+
+function loadVoices() {
+  if (!speechSupported) return;
+  try { voices = window.speechSynthesis.getVoices(); } catch (e) { voices = []; }
+}
+if (speechSupported) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function pickVoice() {
+  return voices.find(v => /en-US|en-GB/i.test(v.lang) && /Google|Microsoft|Samantha|Daniel/i.test(v.name))
+      || voices.find(v => /^en/i.test(v.lang))
+      || voices[0];
+}
+
+function speak(text) {
+  if (!voiceEnabled || !text || !speechSupported) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const v = pickVoice();
+    if (v) utter.voice = v;
+    utter.rate = 1.02;
+    utter.pitch = 0.95;
+    window.speechSynthesis.speak(utter);
+  } catch (e) { console.error('Speech error:', e); }
+}
+
+function toggleVoice() {
+  const btn = document.getElementById('voiceToggle');
+  if (!speechSupported) {
+    btn.textContent = '🔇 UNAVAILABLE';
+    btn.disabled = true;
+    return;
+  }
+  voiceEnabled = !voiceEnabled;
+  if (voiceEnabled) {
+    btn.textContent = '🔊 VOICE ON';
+    btn.classList.add('active');
+  } else {
+    btn.textContent = '🔇 VOICE OFF';
+    btn.classList.remove('active');
+    window.speechSynthesis.cancel();
+  }
+}
+
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const memList = document.getElementById('memList');
+const memCount = document.getElementById('mem-count');
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderMemory() {
+  if (memory.length === 0) {
+    memList.innerHTML = '<div class="empty-mem">No memories formed yet. As we talk, NEXUS will extract and store key facts here — building context it uses for the rest of the session.</div>';
+  } else {
+    memList.innerHTML = memory.map(f => `<div class="fact">${escapeHtml(f)}</div>`).join('');
+  }
+  memCount.innerHTML = `<span class="dot" style="background:#a78bfa;animation-delay:.3s;"></span>${memory.length} MEMOR${memory.length === 1 ? 'Y' : 'IES'}`;
+}
+
+function addMessage(role, text, codeBlock, learnedFacts) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  let html = `<div class="label">${role === 'user' ? 'YOU' : 'NEXUS'}</div><div class="bubble">${escapeHtml(text)}`;
+  if (codeBlock && codeBlock.content) {
+    html += `<div class="code-block">
+      <div class="code-header"><span>${escapeHtml(codeBlock.language || 'code')}</span><button class="copy-btn" onclick="copyCode(this)">COPY</button></div>
+      <pre><code>${escapeHtml(codeBlock.content)}</code></pre>
+    </div>`;
+  }
+  if (learnedFacts && learnedFacts.length) {
+    html += `<div class="learned-tag">◈ LEARNED ${learnedFacts.length} NEW FACT${learnedFacts.length > 1 ? 'S' : ''}</div>`;
+  }
+  html += `</div>`;
+  div.innerHTML = html;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+window.copyCode = function(btn) {
+  const code = btn.closest('.code-block').querySelector('code').textContent;
+  navigator.clipboard.writeText(code);
+  btn.textContent = 'COPIED';
+  setTimeout(() => btn.textContent = 'COPY', 1200);
+};
+
+function addTyping() {
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'typing-indicator';
+  div.innerHTML = `<div class="label">NEXUS</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  sendBtn.disabled = true;
+  addMessage('user', text);
+  history.push({ role: 'user', content: text });
+  addTyping();
+
+  const systemPrompt = `You are NEXUS, a self-learning AI assistant with two special abilities:
+
+1. MEMORY EXTRACTION: From the conversation, extract any concrete new facts worth remembering about the user or the ongoing task (preferences, project details, goals, constraints). Keep facts short (under 12 words). Only include genuinely new, non-trivial facts — often there will be none.
+
+2. CODE SYNTHESIS: If the user asks you to write, build, fix, or explain code, generate complete, working code.
+
+Known memory so far: ${JSON.stringify(memory)}
+
+Respond ONLY with valid JSON, no markdown fences, no preamble, in this exact shape:
+{"reply": "your conversational response text", "learned_facts": ["fact1", "fact2"], "code": {"language": "python", "content": "the code here"} }
+
+Omit "code" (set to null) if no code is needed. Omit "learned_facts" as an empty array if nothing new was learned. Keep "reply" natural and conversational, like a helpful, slightly futuristic AI companion — not robotic.`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [...history]
+      })
+    });
+    const data = await response.json();
+    let raw = data.content.map(b => b.text || '').join('').trim();
+    raw = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      parsed = { reply: raw, learned_facts: [], code: null };
+    }
+
+    removeTyping();
+    const newFacts = parsed.learned_facts || [];
+    if (newFacts.length) memory = [...memory, ...newFacts];
+    renderMemory();
+
+    addMessage('ai', parsed.reply || '(no response)', parsed.code, newFacts);
+    speak(parsed.reply || '');
+    history.push({ role: 'assistant', content: parsed.reply || '' });
+  } catch (err) {
+    removeTyping();
+    addMessage('ai', 'Connection to the neural core failed. Try again.', null, []);
+    console.error(err);
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+sendBtn.addEventListener('click', sendMessage);
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+renderMemory();
+if (!speechSupported) {
+  const btn = document.getElementById('voiceToggle');
+  if (btn) { btn.textContent = '🔇 UNAVAILABLE'; btn.disabled = true; btn.style.opacity = '0.4'; btn.style.cursor = 'not-allowed'; }
+}
+addMessage('ai', 'NEXUS core online. I learn as we talk and can write code on command — just ask me to build, fix, or explain something. What are we working on?', null, []);
+</script>
+</body>
+</html>
